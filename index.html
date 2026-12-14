@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111a2e">
+  <title>Ledger — Client Accounts</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --navy: #111a2e;
+      --navy-soft: #1b2740;
+      --paper: #fff;
+      --canvas: #f4f6f9;
+      --ink: #202b3d;
+      --muted: #8a94a5;
+      --line: #e8ebf0;
+      --green: #187b56;
+      --green-soft: #e8f5ee;
+      --red: #c64b52;
+      --red-soft: #fff0ef;
+      --gold: #f1c75b;
+      --gold-dark: #211b0d;
+      --radius: 16px;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 320px; min-height: 100vh; background: var(--canvas); color: var(--ink); }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 3px solid rgba(241, 199, 91, .8);
+      outline-offset: 3px;
+    }
+    .app { display: grid; grid-template-columns: 310px minmax(0, 1fr); min-height: 100vh; }
+
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+      padding: 27px 20px 18px;
+      background: var(--paper);
+      border-right: 1px solid var(--line);
+    }
+    .brand { display: flex; align-items: center; gap: 11px; margin: 0 0 26px 3px; }
+    .brand-mark {
+      display: grid;
+      place-items: center;
+      width: 35px;
+      height: 35px;
+      border-radius: 11px;
+      background: var(--navy);
+      color: var(--gold);
+      font-size: 19px;
+      font-weight: 800;
+    }
+    .brand-name { font-size: 17px; font-weight: 750; letter-spacing: -.45px; }
+    .brand-caption { margin-top: 2px; color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: 1.4px; text-transform: uppercase; }
+    .summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 25px; }
+    .summary-grid.empty { display: none; }
+    .summary-card { min-width: 0; padding: 13px 12px 12px; border-radius: 13px; }
+    .summary-card.green { background: var(--green-soft); color: var(--green); }
+    .summary-card.red { background: var(--red-soft); color: var(--red); }
+    .summary-name { margin-bottom: 9px; font-size: 10px; font-weight: 800; letter-spacing: 1.15px; }
+    .summary-amount { overflow: hidden; font-size: 16px; font-weight: 760; letter-spacing: -.6px; text-overflow: ellipsis; white-space: nowrap; }
+    .search-wrap { position: relative; margin-bottom: 23px; }
+    .search-icon { position: absolute; top: 50%; left: 13px; color: #a1a9b5; font-size: 17px; transform: translateY(-53%); pointer-events: none; }
+    .search {
+      width: 100%;
+      height: 42px;
+      padding: 0 12px 0 38px;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      background: #fafbfc;
+      color: var(--ink);
+      font-size: 13px;
+    }
+    .search::placeholder { color: #a0a8b5; }
+    .section-heading { display: flex; align-items: center; justify-content: space-between; margin: 0 1px 12px; }
+    .section-heading h2 { margin: 0; color: #697588; font-size: 10px; font-weight: 800; letter-spacing: 1.45px; }
+    .new-button {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 7px 10px;
+      border: 0;
+      border-radius: 8px;
+      background: var(--navy);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      transition: background .15s, transform .15s;
+    }
+    .new-button:hover { background: #253450; transform: translateY(-1px); }
+    .client-list { display: flex; flex: 1; flex-direction: column; gap: 4px; min-height: 120px; overflow-y: auto; margin: 0 -7px; padding: 0 4px 10px; }
+    .client-row {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      width: 100%;
+      min-height: 60px;
+      padding: 9px 10px;
+      border: 0;
+      border-radius: 11px;
+      background: transparent;
+      color: var(--ink);
+      text-align: left;
+      transition: background .15s;
+    }
+    .client-row:hover { background: #f6f7f9; }
+    .client-row[aria-current="true"] { background: #f1f3f6; }
+    .avatar {
+      display: grid;
+      flex: 0 0 36px;
+      place-items: center;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: #e8edf5;
+      color: #46546b;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: .3px;
+    }
+    .client-info { flex: 1; min-width: 0; }
+    .client-name { display: block; overflow: hidden; margin-bottom: 4px; font-size: 12px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+    .client-meta { display: block; overflow: hidden; color: var(--muted); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+    .client-balance { flex: 0 0 auto; font-size: 11px; font-weight: 750; white-space: nowrap; }
+    .client-balance.positive { color: var(--red); }
+    .client-balance.clear { color: var(--green); }
+    .list-empty { padding: 20px 12px; color: var(--muted); font-size: 12px; line-height: 1.5; text-align: center; }
+    .sidebar-footer { padding: 12px 3px 1px; border-top: 1px solid var(--line); color: #9aa3b0; font-size: 10px; }
+
+    .ledger {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 100vh;
+      padding: 28px clamp(22px, 4vw, 58px) 25px;
+      background: var(--navy);
+      color: #f7f8fb;
+    }
+    .ledger-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; padding-bottom: 22px; border-bottom: 1px solid rgba(255,255,255,.09); }
+    .eyebrow { margin: 3px 0 9px; color: #98a3b8; font-size: 10px; font-weight: 750; letter-spacing: 1.6px; text-transform: uppercase; }
+    .ledger-title { margin: 0; font-size: clamp(24px, 3vw, 31px); font-weight: 650; letter-spacing: -.9px; }
+    .client-contact { margin-top: 8px; color: #9da8ba; font-size: 12px; }
+    .outstanding-block { flex: 0 0 auto; padding-top: 4px; text-align: right; }
+    .outstanding-label { margin-bottom: 5px; color: #98a3b8; font-size: 10px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; }
+    .outstanding-value { font-size: 17px; font-weight: 750; }
+    .ledger-actions { display: flex; justify-content: flex-end; gap: 10px; padding: 19px 0 17px; }
+    .action-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-width: 110px;
+      height: 39px;
+      padding: 0 16px;
+      border: 0;
+      border-radius: 9px;
+      background: var(--gold);
+      color: var(--gold-dark);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: .8px;
+      transition: background .15s, transform .15s;
+    }
+    .action-button:hover:not(:disabled) { background: #ffda7a; transform: translateY(-1px); }
+    .action-button:disabled { cursor: not-allowed; opacity: .48; }
+    .table-shell { flex: 1; min-height: 180px; overflow: hidden; border: 1px solid rgba(255,255,255,.1); border-radius: 12px; background: rgba(255,255,255,.025); }
+    .transactions { width: 100%; border-collapse: collapse; }
+    .transactions thead { background: rgba(255,255,255,.035); }
+    .transactions th { padding: 14px 16px; color: #94a0b5; font-size: 9px; font-weight: 750; letter-spacing: 1.25px; text-align: left; }
+    .transactions th.amount, .transactions td.amount, .transactions th.balance, .transactions td.balance { text-align: right; }
+    .transactions td { padding: 14px 16px; border-top: 1px solid rgba(255,255,255,.075); color: #e3e7ed; font-size: 12px; }
+    .transactions td.date { color: #9ba6b7; white-space: nowrap; }
+    .transactions td.particulars { font-weight: 550; }
+    .transactions td.amount { white-space: nowrap; }
+    .transactions td.amount.payment { color: #8bd1ac; }
+    .transactions td.balance { color: #f4d376; font-weight: 700; white-space: nowrap; }
+    .type-tag { display: inline-block; margin-left: 8px; padding: 3px 6px; border-radius: 5px; background: rgba(255,255,255,.08); color: #aeb8c7; font-size: 8px; font-weight: 750; letter-spacing: .5px; vertical-align: 1px; }
+    .empty-ledger { display: grid; min-height: 265px; padding: 24px; place-content: center; color: #8995a8; font-size: 12px; text-align: center; line-height: 1.7; }
+    .empty-icon { margin-bottom: 10px; color: #d3b756; font-size: 26px; }
+    .ledger-bottom { display: flex; justify-content: space-between; gap: 15px; padding-top: 16px; color: #818da2; font-size: 10px; }
+
+    dialog {
+      width: min(440px, calc(100vw - 32px));
+      max-height: min(90vh, 700px);
+      padding: 0;
+      overflow: auto;
+      border: 1px solid rgba(17,26,46,.12);
+      border-radius: 18px;
+      background: var(--paper);
+      color: var(--ink);
+      box-shadow: 0 24px 80px rgba(10,18,33,.25);
+    }
+    dialog::backdrop { background: rgba(9,16,29,.63); backdrop-filter: blur(3px); }
+    .dialog-inner { padding: 25px; }
+    .dialog-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 15px; margin-bottom: 21px; }
+    .dialog-heading h2 { margin: 0 0 5px; font-size: 20px; letter-spacing: -.4px; }
+    .dialog-heading p { margin: 0; color: var(--muted); font-size: 12px; }
+    .close-button { display: grid; flex: 0 0 30px; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 8px; background: #f1f3f6; color: #677386; font-size: 18px; }
+    .form-field { margin-bottom: 15px; }
+    .form-field label { display: block; margin-bottom: 7px; color: #556174; font-size: 11px; font-weight: 750; }
+    .form-field input, .form-field select {
+      width: 100%;
+      height: 43px;
+      padding: 0 12px;
+      border: 1px solid #dfe4eb;
+      border-radius: 9px;
+      background: #fff;
+      color: var(--ink);
+      font-size: 13px;
+    }
+    .form-field input::placeholder { color: #abb3bf; }
+    .form-hint { margin: 6px 0 0; color: #929baa; font-size: 10px; }
+    .form-error { min-height: 17px; margin: 0 0 10px; color: #bd3841; font-size: 11px; }
+    .dialog-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 18px; }
+    .cancel-button, .save-button { min-height: 39px; padding: 0 15px; border: 0; border-radius: 9px; font-size: 12px; font-weight: 700; }
+    .cancel-button { background: #f0f2f5; color: #596578; }
+    .save-button { background: var(--navy); color: white; }
+    .save-button:hover { background: #263652; }
+    .amount-field { position: relative; }
+    .amount-field span { position: absolute; top: 12px; left: 12px; color: #8c96a5; font-size: 13px; }
+    .amount-field input { padding-left: 29px; }
+
+    @media (max-width: 760px) {
+      .app { grid-template-columns: minmax(0, 1fr); }
+      .sidebar { min-height: auto; padding: 18px 17px 13px; border-right: 0; }
+      .brand { margin-bottom: 17px; }
+      .summary-grid { max-width: 380px; margin-bottom: 17px; }
+      .search-wrap { margin-bottom: 16px; }
+      .client-list { flex: initial; max-height: 240px; min-height: 0; }
+      .sidebar-footer { display: none; }
+      .ledger { min-height: 560px; padding: 23px 17px 20px; }
+      .ledger-top { padding-bottom: 18px; }
+      .transactions th, .transactions td { padding: 12px 10px; }
+      .ledger-bottom { font-size: 9px; }
+    }
+    @media (max-width: 430px) {
+      .ledger-title { font-size: 23px; }
+      .ledger-top { gap: 12px; }
+      .outstanding-value { font-size: 14px; }
+      .transactions th { font-size: 8px; letter-spacing: .7px; }
+      .transactions td { font-size: 10px; }
+      .transactions th:nth-child(1), .transactions td:nth-child(1) { padding-left: 8px; }
+      .transactions th:last-child, .transactions td:last-child { padding-right: 8px; }
+      .type-tag { display: none; }
+      .dialog-inner { padding: 21px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" aria-label="Client accounts">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">L</div>
+        <div>
+          <div class="brand-name">Ledger</div>
+          <div class="brand-caption">Client accounts</div>
+        </div>
+      </div>
+      <div class="summary-grid" aria-label="Account highlights">
+        <div class="summary-card green" data-summary-index="0">
+          <div class="summary-name">LENA</div>
+          <div class="summary-amount">₹ 3,876.73</div>
+        </div>
+        <div class="summary-card red" data-summary-index="1">
+          <div class="summary-name">DENA</div>
+          <div class="summary-amount">₹ 183,332</div>
+        </div>
+      </div>
+      <label class="search-wrap">
+        <span class="search-icon" aria-hidden="true">⌕</span>
+        <input id="client-search" class="search" type="search" placeholder="Search clients..." autocomplete="off" aria-label="Search clients">
+      </label>
+      <div class="section-heading">
+        <h2>CLIENT LIST</h2>
+        <button id="new-client" class="new-button" type="button"><span aria-hidden="true">＋</span> NEW</button>
+      </div>
+      <div id="client-list" class="client-list" role="listbox" aria-label="Clients"></div>
+      <div class="sidebar-footer">Your accounts, neatly in balance.</div>
+    </aside>
+
+    <main class="ledger">
+      <header class="ledger-top">
+        <div>
+          <div class="eyebrow">Account ledger</div>
+          <h1 id="selected-name" class="ledger-title">Select Client</h1>
+          <div id="selected-contact" class="client-contact"></div>
+        </div>
+        <div class="outstanding-block">
+          <div class="outstanding-label">Outstanding</div>
+          <div id="outstanding" class="outstanding-value">₹ 0.00</div>
+        </div>
+      </header>
+      <div class="ledger-actions">
+        <button id="add-bill" class="action-button" type="button" disabled><span aria-hidden="true">＋</span> BILL</button>
+      </div>
+      <div id="table-shell" class="table-shell">
+        <div id="ledger-content"></div>
+      </div>
+      <div class="ledger-bottom"><span id="transaction-count">0 transactions</span><span>Balances update with every entry</span></div>
+    </main>
+  </div>
+
+  <dialog id="client-dialog">
+    <form id="client-form" class="dialog-inner" novalidate>
+      <div class="dialog-heading">
+        <div><h2>Add a client</h2><p>Create a new account in your ledger.</p></div>
+        <button class="close-button" type="button" data-close="client-dialog" aria-label="Close">×</button>
+      </div>
+      <div class="form-field"><label for="client-name-input">Client name</label><input id="client-name-input" name="name" type="text" maxlength="60" placeholder="e.g. Maya Sharma" required autocomplete="name"></div>
+      <div class="form-field"><label for="client-phone-input">Phone number <span style="font-weight:400;color:#929baa">(optional)</span></label><input id="client-phone-input" name="phone" type="tel" maxlength="30" placeholder="+91 98765 43210" autocomplete="tel"></div>
+      <div class="form-error" id="client-error" role="alert"></div>
+      <div class="dialog-actions"><button class="cancel-button" type="button" data-close="client-dialog">Cancel</button><button class="save-button" type="submit">Add client</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="bill-dialog">
+    <form id="bill-form" class="dialog-inner" novalidate>
+      <div class="dialog-heading">
+        <div><h2>Add ledger entry</h2><p id="bill-client-name">Record a bill or payment.</p></div>
+        <button class="close-button" type="button" data-close="bill-dialog" aria-label="Close">×</button>
+      </div>
+      <div class="form-field"><label for="entry-type">Entry type</label><select id="entry-type" name="type"><option value="bill">Bill — adds to outstanding</option><option value="payment">Payment — reduces outstanding</option></select></div>
+      <div class="form-field"><label for="particulars-input">Particulars</label><input id="particulars-input" name="particulars" type="text" maxlength="100" placeholder="e.g. Monthly service" required></div>
+      <div class="form-field"><label for="amount-input">Amount</label><div class="amount-field"><span>₹</span><input id="amount-input" name="amount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0.00" required></div><p class="form-hint">Enter a positive amount. Payments reduce the outstanding balance.</p></div>
+      <div class="form-field"><label for="date-input">Date</label><input id="date-input" name="date" type="date" required></div>
+      <div class="form-error" id="bill-error" role="alert"></div>
+      <div class="dialog-actions"><button class="cancel-button" type="button" data-close="bill-dialog">Cancel</button><button class="save-button" type="submit">Save entry</button></div>
+    </form>
+  </dialog>
+
+  <script>
+    (function () {
+      "use strict";
+      var storageKey = "ledger-client-accounts-v1";
+      var seedClients = [];
+      var clients = loadClients();
+      var selectedId = null;
+      var list = document.getElementById("client-list");
+      var search = document.getElementById("client-search");
+      var ledgerContent = document.getElementById("ledger-content");
+      var outstanding = document.getElementById("outstanding");
+      var billButton = document.getElementById("add-bill");
+      var clientDialog = document.getElementById("client-dialog");
+      var billDialog = document.getElementById("bill-dialog");
+
+      function loadClients() {
+        try {
+          var saved = window.localStorage.getItem(storageKey);
+          if (saved) {
+            var parsed = JSON.parse(saved);
+            if (Array.isArray(parsed) && parsed.every(function (client) {
+              return client && typeof client.id === "string" && typeof client.name === "string" &&
+                Number.isFinite(client.balance) && Array.isArray(client.transactions);
+            })) return parsed;
+          }
+        } catch (error) {
+          console.warn("Saved ledger data could not be loaded; starting with sample clients.", error);
+        }
+        return seedClients.map(function (client) {
+          return { id: client.id, name: client.name, phone: client.phone, balance: client.balance, transactions: [] };
+        });
+      }
+
+      function persist() {
+        try {
+          window.localStorage.setItem(storageKey, JSON.stringify(clients));
+        } catch (error) {
+          console.error("Ledger changes could not be saved in this browser.", error);
+        }
+      }
+
+      function escapeHtml(value) {
+        return String(value).replace(/[&<>"']/g, function (char) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char];
+        });
+      }
+      function initials(name) {
+        return name.trim().split(/\s+/).slice(0, 2).map(function (part) { return part.charAt(0); }).join("").toUpperCase();
+      }
+      function money(amount) {
+        return "₹ " + Number(amount).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      }
+      function summaryMoney(amount) {
+        return "₹ " + Number(amount).toLocaleString("en-US", {
+          minimumFractionDigits: Number.isInteger(amount) ? 0 : 2,
+          maximumFractionDigits: 2
+        });
+      }
+      function selectedClient() {
+        return clients.find(function (client) { return client.id === selectedId; }) || null;
+      }
+      function renderSummary() {
+        var summaryGrid = document.querySelector(".summary-grid");
+        summaryGrid.classList.toggle("empty", clients.length === 0);
+        document.querySelectorAll("[data-summary-index]").forEach(function (card, index) {
+          var client = clients[index];
+          card.hidden = !client;
+          if (client) {
+            card.querySelector(".summary-name").textContent = client.name.toUpperCase();
+            card.querySelector(".summary-amount").textContent = summaryMoney(client.balance);
+          }
+        });
+      }
+      function renderList() {
+        var term = search.value.trim().toLowerCase();
+        var filtered = clients.filter(function (client) {
+          return client.name.toLowerCase().indexOf(term) !== -1 || (client.phone || "").toLowerCase().indexOf(term) !== -1;
+        });
+        if (!filtered.length) {
+          if (!clients.length) {
+            list.innerHTML = '<div class="list-empty">No clients yet.<br>Add a client to start tracking balances.</div>';
+            return;
+          }
+          list.innerHTML = '<div class="list-empty">No clients match “' + escapeHtml(search.value.trim()) + '”.<br>Try another name or add a new client.</div>';
+          return;
+        }
+        list.innerHTML = filtered.map(function (client) {
+          var balanceClass = client.balance > 0 ? "positive" : "clear";
+          return '<button type="button" class="client-row" role="option" aria-selected="' + (client.id === selectedId) + '" aria-current="' + (client.id === selectedId) + '" data-client-id="' + escapeHtml(client.id) + '">' +
+            '<span class="avatar" aria-hidden="true">' + escapeHtml(initials(client.name)) + '</span>' +
+            '<span class="client-info"><span class="client-name">' + escapeHtml(client.name) + '</span><span class="client-meta">' + (client.phone ? escapeHtml(client.phone) : "Client account") + '</span></span>' +
+            '<span class="client-balance ' + balanceClass + '">' + money(client.balance) + '</span></button>';
+        }).join("");
+      }
+      function renderLedger() {
+        var client = selectedClient();
+        if (!client) {
+          document.getElementById("selected-name").textContent = "Select Client";
+          document.getElementById("selected-contact").textContent = "";
+          outstanding.textContent = money(0);
+          billButton.disabled = true;
+          ledgerContent.innerHTML = '<div class="empty-ledger"><div><div class="empty-icon" aria-hidden="true">▤</div><strong>Select a client to view their ledger.</strong><br>Choose an account from the list to get started.</div></div>';
+          document.getElementById("transaction-count").textContent = "0 transactions";
+          return;
+        }
+        document.getElementById("selected-name").textContent = client.name;
+        document.getElementById("selected-contact").textContent = client.phone || "Client account";
+        outstanding.textContent = money(client.balance);
+        billButton.disabled = false;
+        var transactions = client.transactions.slice().sort(function (a, b) {
+          return b.date.localeCompare(a.date) || b.createdAt - a.createdAt;
+        });
+        document.getElementById("transaction-count").textContent = transactions.length + (transactions.length === 1 ? " transaction" : " transactions");
+        if (!transactions.length) {
+          ledgerContent.innerHTML = '<div class="empty-ledger"><div><div class="empty-icon" aria-hidden="true">▤</div><strong>No entries yet for ' + escapeHtml(client.name) + '.</strong><br>Use <b>BILL</b> to record a bill or payment.</div></div>';
+          return;
+        }
+        ledgerContent.innerHTML = '<table class="transactions"><thead><tr><th scope="col">DATE</th><th scope="col">PARTICULARS</th><th scope="col" class="amount">AMT</th><th scope="col" class="balance">BAL</th></tr></thead><tbody>' +
+          transactions.map(function (transaction) {
+            var isPayment = transaction.type === "payment";
+            var dateLabel = new Date(transaction.date + "T00:00:00").toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+            return '<tr><td class="date">' + dateLabel + '</td><td class="particulars">' + escapeHtml(transaction.particulars) + '<span class="type-tag">' + (isPayment ? "PAYMENT" : "BILL") + '</span></td><td class="amount ' + (isPayment ? "payment" : "") + '">' + (isPayment ? "−" : "") + money(transaction.amount) + '</td><td class="balance">' + money(transaction.balanceAfter) + '</td></tr>';
+          }).join("") + "</tbody></table>";
+      }
+      function render() {
+        renderSummary();
+        renderList();
+        renderLedger();
+      }
+      function openDialog(dialog) {
+        if (typeof dialog.showModal === "function") dialog.showModal();
+        else dialog.setAttribute("open", "");
+      }
+      function closeDialog(dialog) {
+        if (typeof dialog.close === "function") dialog.close();
+        else dialog.removeAttribute("open");
+      }
+
+      list.addEventListener("click", function (event) {
+        var button = event.target.closest("[data-client-id]");
+        if (!button) return;
+        selectedId = button.getAttribute("data-client-id");
+        render();
+      });
+      search.addEventListener("input", renderList);
+      document.getElementById("new-client").addEventListener("click", function () {
+        document.getElementById("client-form").reset();
+        document.getElementById("client-error").textContent = "";
+        openDialog(clientDialog);
+        document.getElementById("client-name-input").focus();
+      });
+      document.getElementById("client-form").addEventListener("submit", function (event) {
+        event.preventDefault();
+        var nameInput = document.getElementById("client-name-input");
+        var name = nameInput.value.trim();
+        var error = document.getElementById("client-error");
+        if (!name) {
+          error.textContent = "Enter a client name to continue.";
+          nameInput.focus();
+          return;
+        }
+        if (clients.some(function (client) { return client.name.toLowerCase() === name.toLowerCase(); })) {
+          error.textContent = "A client with this name already exists.";
+          nameInput.focus();
+          return;
+        }
+        var client = {
+          id: "client-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7),
+          name: name,
+          phone: document.getElementById("client-phone-input").value.trim(),
+          balance: 0,
+          transactions: []
+        };
+        clients.unshift(client);
+        selectedId = client.id;
+        persist();
+        render();
+        closeDialog(clientDialog);
+      });
+      billButton.addEventListener("click", function () {
+        var client = selectedClient();
+        if (!client) return;
+        document.getElementById("bill-form").reset();
+        document.getElementById("bill-error").textContent = "";
+        document.getElementById("bill-client-name").textContent = "For " + client.name + ".";
+        document.getElementById("date-input").value = new Date().toISOString().slice(0, 10);
+        openDialog(billDialog);
+        document.getElementById("particulars-input").focus();
+      });
+      document.getElementById("bill-form").addEventListener("submit", function (event) {
+        event.preventDefault();
+        var client = selectedClient();
+        if (!client) return;
+        var particularsInput = document.getElementById("particulars-input");
+        var amountInput = document.getElementById("amount-input");
+        var dateInput = document.getElementById("date-input");
+        var amount = Number(amountInput.value);
+        var particulars = particularsInput.value.trim();
+        var error = document.getElementById("bill-error");
+        if (!particulars) {
+          error.textContent = "Enter a description for this entry.";
+          particularsInput.focus();
+          return;
+        }
+        if (!Number.isFinite(amount) || amount <= 0) {
+          error.textContent = "Enter an amount greater than zero.";
+          amountInput.focus();
+          return;
+        }
+        if (!dateInput.value) {
+          error.textContent = "Choose a date for this entry.";
+          dateInput.focus();
+          return;
+        }
+        var type = document.getElementById("entry-type").value;
+        var nextBalance = type === "payment" ? client.balance - amount : client.balance + amount;
+        var transaction = {
+          id: "entry-" + Date.now().toString(36),
+          type: type,
+          particulars: particulars,
+          amount: Math.round(amount * 100) / 100,
+          date: dateInput.value,
+          createdAt: Date.now(),
+          balanceAfter: Math.round(nextBalance * 100) / 100
+        };
+        client.balance = transaction.balanceAfter;
+        client.transactions.push(transaction);
+        persist();
+        render();
+        closeDialog(billDialog);
+      });
+      document.querySelectorAll("[data-close]").forEach(function (button) {
+        button.addEventListener("click", function () {
+          closeDialog(document.getElementById(button.getAttribute("data-close")));
+        });
+      });
+      [clientDialog, billDialog].forEach(function (dialog) {
+        dialog.addEventListener("click", function (event) {
+          if (event.target === dialog) closeDialog(dialog);
+        });
+      });
+      render();
+    }());
+  </script>
+</body>
+</html>
