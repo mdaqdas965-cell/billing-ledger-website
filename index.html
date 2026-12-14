@@ -183,6 +183,8 @@
     .transactions td.balance { color: #f4d376; font-weight: 700; white-space: nowrap; }
     .type-tag { display: inline-block; margin-left: 8px; padding: 3px 6px; border-radius: 5px; background: rgba(255,255,255,.08); color: #aeb8c7; font-size: 8px; font-weight: 750; letter-spacing: .5px; vertical-align: 1px; }
     .empty-ledger { display: grid; min-height: 265px; padding: 24px; place-content: center; color: #8995a8; font-size: 12px; text-align: center; line-height: 1.7; }
+    .empty-ledger > div { width: min(100%, 390px); margin: auto; }
+    .empty-photo { display: block; width: min(100%, 360px); height: 180px; margin: 0 auto 16px; border-radius: 12px; object-fit: cover; object-position: center 54%; box-shadow: 0 12px 30px rgba(0,0,0,.2); }
     .empty-icon { margin-bottom: 10px; color: #d3b756; font-size: 26px; }
     .ledger-bottom { display: flex; justify-content: space-between; gap: 15px; padding-top: 16px; color: #818da2; font-size: 10px; }
 
@@ -239,6 +241,7 @@
       .ledger-top { padding-bottom: 18px; }
       .transactions th, .transactions td { padding: 12px 10px; }
       .ledger-bottom { font-size: 9px; }
+      .empty-photo { height: 150px; }
     }
     @media (max-width: 430px) {
       .ledger-title { font-size: 23px; }
@@ -436,7 +439,7 @@
           document.getElementById("selected-contact").textContent = "";
           outstanding.textContent = money(0);
           billButton.disabled = true;
-          ledgerContent.innerHTML = '<div class="empty-ledger"><div><div class="empty-icon" aria-hidden="true">▤</div><strong>Select a client to view their ledger.</strong><br>Choose an account from the list to get started.</div></div>';
+          ledgerContent.innerHTML = '<div class="empty-ledger"><div><img class="empty-photo" src="ledger-desk.jpg" alt="A person organizing financial paperwork beside a calculator"><strong>Select a client to view their ledger.</strong><br>Choose an account from the list to get started.</div></div>';
           document.getElementById("transaction-count").textContent = "0 transactions";
           return;
         }
@@ -449,7 +452,7 @@
         });
         document.getElementById("transaction-count").textContent = transactions.length + (transactions.length === 1 ? " transaction" : " transactions");
         if (!transactions.length) {
-          ledgerContent.innerHTML = '<div class="empty-ledger"><div><div class="empty-icon" aria-hidden="true">▤</div><strong>No entries yet for ' + escapeHtml(client.name) + '.</strong><br>Use <b>BILL</b> to record a bill or payment.</div></div>';
+          ledgerContent.innerHTML = '<div class="empty-ledger"><div><img class="empty-photo" src="ledger-desk.jpg" alt="A person organizing financial paperwork beside a calculator"><strong>No entries yet for ' + escapeHtml(client.name) + '.</strong><br>Use <b>BILL</b> to record a bill or payment.</div></div>';
           return;
         }
         ledgerContent.innerHTML = '<table class="transactions"><thead><tr><th scope="col">DATE</th><th scope="col">PARTICULARS</th><th scope="col" class="amount">AMT</th><th scope="col" class="balance">BAL</th></tr></thead><tbody>' +
