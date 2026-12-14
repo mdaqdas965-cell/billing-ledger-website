@@ -58,6 +58,20 @@
     .growth-heading span:last-child { color: #909caf; font-weight: 650; letter-spacing: 0; }
     .growth-track { height: 7px; overflow: hidden; border-radius: 99px; background: #edf0f4; }
     .growth-fill { width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #70bf91, #39a77b); transition: width .25s ease; }
+    .goals-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 0 8px; color: #8994a4; font-size: 9px; font-weight: 800; letter-spacing: 1.15px; }
+    .goals-heading span:last-child { color: #a1aab7; font-size: 8px; letter-spacing: .3px; }
+    .goal-list { display: grid; gap: 6px; }
+    .goal-card { padding: 8px 9px; border: 1px solid var(--line); border-radius: 9px; background: #fff; }
+    .goal-card.completed { border-color: #cfe7d9; background: #f4faf6; }
+    .goal-topline { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .goal-name { overflow: hidden; color: #526078; font-size: 9px; font-weight: 750; text-overflow: ellipsis; white-space: nowrap; }
+    .goal-reward { flex: 0 0 auto; color: #9a792b; font-size: 8px; font-weight: 750; }
+    .goal-detail { margin-top: 3px; color: #98a2b0; font-size: 8px; }
+    .goal-bottom { display: flex; align-items: center; gap: 7px; margin-top: 6px; }
+    .goal-track { flex: 1; height: 4px; overflow: hidden; border-radius: 99px; background: #edf0f4; }
+    .goal-fill { height: 100%; border-radius: inherit; background: #85b99a; transition: width .2s ease; }
+    .goal-count { flex: 0 0 auto; color: #98a2b0; font-size: 8px; }
+    .goal-card.completed .goal-count { color: var(--green); font-weight: 750; }
     .tool-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 0 9px; color: #8994a4; font-size: 9px; font-weight: 800; letter-spacing: 1.15px; }
     .tool-heading span:last-child { color: #a1aab7; font-size: 8px; letter-spacing: .4px; }
     .tool-list { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
@@ -70,7 +84,7 @@
     .tool-cost { display: block; margin-top: 3px; color: #929eae; font-size: 8px; }
     .tool-button.active .tool-cost { color: #997626; }
     .tool-button.bulldozer { grid-column: 1 / -1; }
-    .panel-section-title { margin: 17px 0 8px; color: #8994a4; font-size: 9px; font-weight: 800; letter-spacing: 1.15px; }
+    .panel-section-title { margin: 13px 0 8px; color: #8994a4; font-size: 9px; font-weight: 800; letter-spacing: 1.15px; }
     .swatch-row { display: flex; align-items: center; justify-content: space-between; gap: 9px; }
     .swatch-label { color: #667389; font-size: 10px; font-weight: 700; }
     .swatches { display: flex; gap: 7px; }
@@ -157,6 +171,8 @@
           <div class="growth-heading"><span>GROWING CITY</span><span id="growth-label">0 / 12 developed blocks</span></div>
           <div class="growth-track" role="progressbar" aria-label="City growth" aria-valuemin="0" aria-valuemax="12" aria-valuenow="0"><div id="growth-fill" class="growth-fill"></div></div>
         </div>
+        <div class="goals-heading"><span>CITY GOALS</span><span id="goals-count">0 / 4 rewards</span></div>
+        <div id="goal-list" class="goal-list" aria-live="polite"></div>
         <div class="tool-heading"><span>BUILD TOOLS</span><span id="selected-tool-label">HOUSE SELECTED</span></div>
         <div class="tool-list" role="group" aria-label="Choose a city building tool">
           <button class="tool-button" type="button" data-tool="road" aria-pressed="false"><span class="tool-icon">━</span><span class="tool-copy"><span class="tool-name">Road</span><span class="tool-cost">50 coins</span></span></button>
@@ -207,6 +223,12 @@
       var toolNames = { road: "ROAD", house: "HOUSE", apartment: "APARTMENT", shop: "SHOP", park: "PARK", tree: "TREE", bulldoze: "BULLDOZER" };
       var wallColors = ["#ead2aa", "#f6f5ee", "#a7bea4"];
       var roofColors = ["#c56750", "#647890", "#547961"];
+      var cityGoals = [
+        { id: "roads", title: "Connect the streets", detail: "Build 5 new road tiles", target: 5, reward: 300 },
+        { id: "homes", title: "Welcome the neighbors", detail: "Build 4 houses", target: 4, reward: 500 },
+        { id: "shops", title: "Open the high street", detail: "Open 3 shops", target: 3, reward: 700 },
+        { id: "residents", title: "A thriving community", detail: "Welcome 32 residents", target: 32, reward: 1000 }
+      ];
       var city = loadCity();
       var selectedTool = "house";
       var hoveredTile = null;
@@ -236,14 +258,17 @@
                 roofColor: roofColors.indexOf(parsed.roofColor) >= 0 ? parsed.roofColor : roofColors[0],
                 yaw: Number.isFinite(parsed.yaw) ? parsed.yaw : 2.28,
                 pitch: Number.isFinite(parsed.pitch) ? parsed.pitch : .57,
-                zoom: Number.isFinite(parsed.zoom) ? parsed.zoom : 1
+                zoom: Number.isFinite(parsed.zoom) ? parsed.zoom : 1,
+                completedGoals: Array.isArray(parsed.completedGoals) ? parsed.completedGoals.filter(function (id) {
+                  return cityGoals.some(function (goal) { return goal.id === id; });
+                }) : []
               };
             }
           }
         } catch (error) {
           console.warn("Saved city could not be loaded; creating a new city.", error);
         }
-        return { tiles: defaultTiles(), coins: 6000, wallColor: wallColors[0], roofColor: roofColors[0] };
+        return { tiles: defaultTiles(), coins: 6000, wallColor: wallColors[0], roofColor: roofColors[0], completedGoals: [], yaw: 2.28, pitch: .57, zoom: 1 };
       }
       function saveCity() {
         try {
@@ -477,6 +502,28 @@
         });
         return counts;
       }
+      function goalProgress(goal, counts, population) {
+        if (goal.id === "roads") return Math.max(0, counts.road - 17);
+        if (goal.id === "homes") return counts.house;
+        if (goal.id === "shops") return counts.shop;
+        return population;
+      }
+      function renderGoals(counts, population) {
+        var earned = 0;
+        var markup = cityGoals.map(function (goal) {
+          var progress = Math.min(goal.target, goalProgress(goal, counts, population));
+          var complete = city.completedGoals.indexOf(goal.id) !== -1;
+          if (complete) earned++;
+          return '<div class="goal-card' + (complete ? ' completed' : '') + '">' +
+            '<div class="goal-topline"><span class="goal-name">' + goal.title + '</span><span class="goal-reward">' +
+            (complete ? '✓ REWARDED' : '+' + goal.reward.toLocaleString("en-US") + ' coins') + '</span></div>' +
+            '<div class="goal-detail">' + goal.detail + '</div>' +
+            '<div class="goal-bottom"><div class="goal-track"><div class="goal-fill" style="width:' + (progress / goal.target * 100) + '%"></div></div>' +
+            '<span class="goal-count">' + progress + ' / ' + goal.target + '</span></div></div>';
+        }).join("");
+        document.getElementById("goal-list").innerHTML = markup;
+        document.getElementById("goals-count").textContent = earned + " / " + cityGoals.length + " rewards";
+      }
       function roadAdjacent(col, row) {
         return [[col - 1, row], [col + 1, row], [col, row - 1], [col, row + 1]].some(function (position) {
           var tile = getTile(position[0], position[1]);
@@ -494,12 +541,26 @@
         var population = counts.house * 4 + counts.apartment * 16;
         var buildings = counts.house + counts.apartment + counts.shop;
         var developed = buildings + counts.park;
+        var earnedReward = 0;
+        cityGoals.forEach(function (goal) {
+          if (goalProgress(goal, counts, population) >= goal.target && city.completedGoals.indexOf(goal.id) === -1) {
+            city.completedGoals.push(goal.id);
+            city.coins += goal.reward;
+            earnedReward += goal.reward;
+          }
+        });
+        if (earnedReward) {
+          saveCity();
+          message = (message ? message + " " : "") + "City goal complete! +" + earnedReward.toLocaleString("en-US") + " bonus coins.";
+          success = true;
+        }
         document.getElementById("city-coins").textContent = Math.floor(city.coins).toLocaleString("en-US");
         document.getElementById("city-residents").textContent = population.toLocaleString("en-US");
         document.getElementById("city-buildings").textContent = buildings.toLocaleString("en-US");
         document.getElementById("growth-label").textContent = Math.min(developed, 12) + " / 12 developed blocks";
         document.getElementById("growth-fill").style.width = (Math.min(developed, 12) / 12 * 100) + "%";
         document.querySelector(".growth-track").setAttribute("aria-valuenow", String(Math.min(developed, 12)));
+        renderGoals(counts, population);
         document.getElementById("selected-tool-label").textContent = toolNames[selectedTool] + " SELECTED";
         document.querySelectorAll("[data-tool]").forEach(function (button) {
           var active = button.getAttribute("data-tool") === selectedTool;
@@ -647,7 +708,7 @@
       });
       document.getElementById("reset-city").addEventListener("click", function () {
         if (!window.confirm("Start a new city? Your current city will be cleared.")) return;
-        city = { tiles: defaultTiles(), coins: 6000, wallColor: wallColors[0], roofColor: roofColors[0], yaw: 2.28, pitch: .57, zoom: 1 };
+        city = { tiles: defaultTiles(), coins: 6000, wallColor: wallColors[0], roofColor: roofColors[0], yaw: 2.28, pitch: .57, zoom: 1, completedGoals: [] };
         selectedTool = "house";
         document.querySelectorAll("[data-wall-color]").forEach(function (button) {
           button.setAttribute("aria-pressed", String(button.getAttribute("data-wall-color") === city.wallColor));
@@ -662,11 +723,11 @@
         window.location.href = "index.html";
       });
       window.addEventListener("resize", resizeCanvas);
-      city.yaw = Number.isFinite(city.yaw) ? city.yaw : 2.28;
-      city.pitch = Number.isFinite(city.pitch) ? city.pitch : .57;
-      city.zoom = Number.isFinite(city.zoom) ? city.zoom : 1;
+      var hasStartedCity = Object.keys(city.tiles).some(function (key) {
+        return city.tiles[key].type !== "road" || !city.tiles[key].permanent;
+      });
       resizeCanvas();
-      updateUI("A main road runs through your new city. Start with a house beside it.");
+      updateUI(hasStartedCity ? "Welcome back! Your saved city is ready to grow." : "A main road runs through your new city. Start with a house beside it.");
     }());
   </script>
 </body>
