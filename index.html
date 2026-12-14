@@ -151,6 +151,10 @@
     .outstanding-label { margin-bottom: 5px; color: #98a3b8; font-size: 10px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; }
     .outstanding-value { font-size: 17px; font-weight: 750; }
     .ledger-actions { display: flex; justify-content: flex-end; gap: 10px; padding: 19px 0 17px; }
+    .dashboard-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; padding-top: 16px; }
+    .dashboard-card { min-width: 0; padding: 13px 14px; border: 1px solid rgba(255,255,255,.09); border-radius: 11px; background: rgba(255,255,255,.035); }
+    .dashboard-label { color: #98a3b8; font-size: 9px; font-weight: 750; letter-spacing: 1px; text-transform: uppercase; }
+    .dashboard-value { overflow: hidden; margin-top: 8px; color: #f3d16f; font-size: 17px; font-weight: 750; text-overflow: ellipsis; white-space: nowrap; }
     .action-button {
       display: inline-flex;
       align-items: center;
@@ -170,6 +174,8 @@
     }
     .action-button:hover:not(:disabled) { background: #ffda7a; transform: translateY(-1px); }
     .action-button:disabled { cursor: not-allowed; opacity: .48; }
+    .action-button.secondary { border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.06); color: #e6eaf0; }
+    .action-button.secondary:hover { background: rgba(255,255,255,.12); }
     .table-shell { flex: 1; min-height: 180px; overflow: hidden; border: 1px solid rgba(255,255,255,.1); border-radius: 12px; background: rgba(255,255,255,.025); }
     .transactions { width: 100%; border-collapse: collapse; }
     .transactions thead { background: rgba(255,255,255,.035); }
@@ -228,6 +234,22 @@
     .amount-field { position: relative; }
     .amount-field span { position: absolute; top: 12px; left: 12px; color: #8c96a5; font-size: 13px; }
     .amount-field input { padding-left: 29px; }
+    #reports-dialog { width: min(760px, calc(100vw - 32px)); }
+    .report-controls { max-width: 230px; }
+    .report-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 4px 0 20px; }
+    .report-metric { min-width: 0; padding: 13px; border: 1px solid #e8ebf0; border-radius: 11px; background: #f8f9fb; }
+    .report-metric-label { color: #8490a1; font-size: 9px; font-weight: 750; letter-spacing: .9px; text-transform: uppercase; }
+    .report-metric-value { overflow: hidden; margin-top: 8px; color: var(--ink); font-size: 15px; font-weight: 750; text-overflow: ellipsis; white-space: nowrap; }
+    .report-section-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0 0 9px; }
+    .report-section-heading h3 { margin: 0; font-size: 13px; }
+    .report-section-heading span { color: var(--muted); font-size: 10px; }
+    .report-table-wrap { max-height: 310px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; }
+    .report-table { width: 100%; border-collapse: collapse; }
+    .report-table th { position: sticky; top: 0; padding: 10px 11px; background: #f8f9fb; color: #8490a1; font-size: 9px; letter-spacing: .75px; text-align: left; }
+    .report-table td { padding: 10px 11px; border-top: 1px solid var(--line); color: #465267; font-size: 11px; }
+    .report-table th:last-child, .report-table td:last-child { text-align: right; white-space: nowrap; }
+    .report-table td.report-payment { color: var(--green); font-weight: 750; }
+    .report-empty { padding: 25px 14px; color: var(--muted); font-size: 12px; text-align: center; }
 
     @media (max-width: 760px) {
       .app { grid-template-columns: minmax(0, 1fr); }
@@ -242,6 +264,7 @@
       .transactions th, .transactions td { padding: 12px 10px; }
       .ledger-bottom { font-size: 9px; }
       .empty-photo { height: 150px; }
+      .dashboard-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     @media (max-width: 430px) {
       .ledger-title { font-size: 23px; }
@@ -300,7 +323,14 @@
           <div id="outstanding" class="outstanding-value">₹ 0.00</div>
         </div>
       </header>
+      <section class="dashboard-grid" aria-label="Business totals" aria-live="polite">
+        <div class="dashboard-card"><div class="dashboard-label">Clients</div><div id="dashboard-clients" class="dashboard-value">0</div></div>
+        <div class="dashboard-card"><div class="dashboard-label">Total billed</div><div id="dashboard-billed" class="dashboard-value">₹ 0.00</div></div>
+        <div class="dashboard-card"><div class="dashboard-label">Collected</div><div id="dashboard-collected" class="dashboard-value">₹ 0.00</div></div>
+        <div class="dashboard-card"><div class="dashboard-label">Outstanding</div><div id="dashboard-outstanding" class="dashboard-value">₹ 0.00</div></div>
+      </section>
       <div class="ledger-actions">
+        <button id="open-reports" class="action-button secondary" type="button">REPORTS</button>
         <button id="add-bill" class="action-button" type="button" disabled><span aria-hidden="true">＋</span> BILL</button>
       </div>
       <div id="table-shell" class="table-shell">
@@ -338,6 +368,31 @@
     </form>
   </dialog>
 
+  <dialog id="reports-dialog">
+    <div class="dialog-inner">
+      <div class="dialog-heading">
+        <div><h2>Payment reports</h2><p>Review bills and payments across all client accounts.</p></div>
+        <button class="close-button" type="button" data-close="reports-dialog" aria-label="Close">×</button>
+      </div>
+      <div class="form-field report-controls">
+        <label for="report-period">Reporting period</label>
+        <select id="report-period">
+          <option value="this-month">This month</option>
+          <option value="last-month">Last month</option>
+          <option value="all-time">All time</option>
+        </select>
+      </div>
+      <div class="report-metrics" aria-live="polite">
+        <div class="report-metric"><div class="report-metric-label">Bills in period</div><div id="report-billed" class="report-metric-value">₹ 0.00</div></div>
+        <div class="report-metric"><div class="report-metric-label">Payments received</div><div id="report-collected" class="report-metric-value">₹ 0.00</div></div>
+        <div class="report-metric"><div class="report-metric-label">Payment count</div><div id="report-count" class="report-metric-value">0</div></div>
+      </div>
+      <div class="report-section-heading"><h3>Payment activity</h3><span id="report-period-label">This month</span></div>
+      <div id="report-activity" class="report-table-wrap"></div>
+      <div class="dialog-actions"><button class="cancel-button" type="button" data-close="reports-dialog">Close</button></div>
+    </div>
+  </dialog>
+
   <script>
     (function () {
       "use strict";
@@ -352,6 +407,7 @@
       var billButton = document.getElementById("add-bill");
       var clientDialog = document.getElementById("client-dialog");
       var billDialog = document.getElementById("bill-dialog");
+      var reportsDialog = document.getElementById("reports-dialog");
 
       function loadClients() {
         try {
@@ -398,6 +454,69 @@
       }
       function selectedClient() {
         return clients.find(function (client) { return client.id === selectedId; }) || null;
+      }
+      function allTransactions() {
+        var entries = [];
+        clients.forEach(function (client) {
+          client.transactions.forEach(function (transaction) {
+            entries.push({
+              clientName: client.name,
+              type: transaction.type,
+              particulars: transaction.particulars,
+              amount: transaction.amount,
+              date: transaction.date,
+              createdAt: transaction.createdAt
+            });
+          });
+        });
+        return entries.sort(function (a, b) {
+          return b.date.localeCompare(a.date) || b.createdAt - a.createdAt;
+        });
+      }
+      function renderDashboard() {
+        var entries = allTransactions();
+        var billed = entries.filter(function (entry) { return entry.type === "bill"; })
+          .reduce(function (total, entry) { return total + entry.amount; }, 0);
+        var collected = entries.filter(function (entry) { return entry.type === "payment"; })
+          .reduce(function (total, entry) { return total + entry.amount; }, 0);
+        var outstandingTotal = clients.reduce(function (total, client) { return total + client.balance; }, 0);
+        document.getElementById("dashboard-clients").textContent = clients.length.toLocaleString("en-IN");
+        document.getElementById("dashboard-billed").textContent = money(billed);
+        document.getElementById("dashboard-collected").textContent = money(collected);
+        document.getElementById("dashboard-outstanding").textContent = money(outstandingTotal);
+      }
+      function reportIncludesDate(dateValue, period) {
+        if (period === "all-time") return true;
+        var now = new Date();
+        var monthOffset = period === "last-month" ? -1 : 0;
+        var start = new Date(now.getFullYear(), now.getMonth() + monthOffset, 1);
+        var end = new Date(start.getFullYear(), start.getMonth() + 1, 1);
+        var date = new Date(dateValue + "T00:00:00");
+        return date >= start && date < end;
+      }
+      function renderReport() {
+        var select = document.getElementById("report-period");
+        var period = select.value;
+        var entries = allTransactions().filter(function (entry) {
+          return reportIncludesDate(entry.date, period);
+        });
+        var bills = entries.filter(function (entry) { return entry.type === "bill"; });
+        var payments = entries.filter(function (entry) { return entry.type === "payment"; });
+        var billedTotal = bills.reduce(function (total, entry) { return total + entry.amount; }, 0);
+        var collectedTotal = payments.reduce(function (total, entry) { return total + entry.amount; }, 0);
+        document.getElementById("report-billed").textContent = money(billedTotal);
+        document.getElementById("report-collected").textContent = money(collectedTotal);
+        document.getElementById("report-count").textContent = payments.length.toLocaleString("en-IN");
+        document.getElementById("report-period-label").textContent = select.options[select.selectedIndex].text;
+        if (!payments.length) {
+          document.getElementById("report-activity").innerHTML = '<div class="report-empty">No payments found for this period.</div>';
+          return;
+        }
+        document.getElementById("report-activity").innerHTML = '<table class="report-table"><thead><tr><th scope="col">DATE</th><th scope="col">CLIENT</th><th scope="col">PARTICULARS</th><th scope="col">AMOUNT</th></tr></thead><tbody>' +
+          payments.map(function (entry) {
+            var dateLabel = new Date(entry.date + "T00:00:00").toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+            return '<tr><td>' + dateLabel + '</td><td>' + escapeHtml(entry.clientName) + '</td><td>' + escapeHtml(entry.particulars) + '</td><td class="report-payment">' + money(entry.amount) + '</td></tr>';
+          }).join("") + "</tbody></table>";
       }
       function renderSummary() {
         var summaryGrid = document.querySelector(".summary-grid");
@@ -463,6 +582,7 @@
           }).join("") + "</tbody></table>";
       }
       function render() {
+        renderDashboard();
         renderSummary();
         renderList();
         renderLedger();
@@ -527,6 +647,12 @@
         openDialog(billDialog);
         document.getElementById("particulars-input").focus();
       });
+      document.getElementById("open-reports").addEventListener("click", function () {
+        document.getElementById("report-period").value = "this-month";
+        renderReport();
+        openDialog(reportsDialog);
+      });
+      document.getElementById("report-period").addEventListener("change", renderReport);
       document.getElementById("bill-form").addEventListener("submit", function (event) {
         event.preventDefault();
         var client = selectedClient();
@@ -574,7 +700,7 @@
           closeDialog(document.getElementById(button.getAttribute("data-close")));
         });
       });
-      [clientDialog, billDialog].forEach(function (dialog) {
+      [clientDialog, billDialog, reportsDialog].forEach(function (dialog) {
         dialog.addEventListener("click", function (event) {
           if (event.target === dialog) closeDialog(dialog);
         });
